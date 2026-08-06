@@ -55,6 +55,13 @@ CAGR5_MAX_THRESHOLD = 50.0      # CAGR5 > 50% → 触发清洗（大概率数据
 CAGR5_ANALYST_CONFLICT = 1.3    # CAGR5 / 分析师预期 > 1.3 且方向一致 → 取分析师
 CAGR5_FALLBACK_RATE = 10.0      # 分析师为负时，CAGR5异常 → 下调至该值
 
+# === 多因子精排权重（默认 = 各因子上限，改这里即可调权重） ====================
+
+FACTOR_WEIGHTS = {
+    "valuation": 25, "quality": 20, "fcf": 15, "profitability": 12,
+    "growth": 10, "momentum": 8, "safety": 7, "capital": 3,
+}
+
 # === DuPont 杠杆 ROE 惩罚 ======================================================
 
 LEVERAGE_MULTIPLIER_MAX = 5.0   # 权益乘数 > 5 → 认定杠杆 ROE，PB/ROE 模型 ROE 降权

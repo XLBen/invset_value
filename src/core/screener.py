@@ -144,8 +144,8 @@ def _valuation_screen(df: pd.DataFrame, market_code: str, pe_med, pb_med) -> lis
 # ── Phase 5: 8 因子精排 ────────────────────────────────────────────────────────
 
 def _factor_ranking(passed: list, pe_med, pb_med) -> list:
-    """对通过估值初筛的股票，运行 8 因子精细打分"""
-    scored = compute_batch(passed, pe_med, pb_med)
+    """对通过估值初筛的股票，运行 8 因子精细打分（权重来自 settings）"""
+    scored = compute_batch(passed, pe_med, pb_med, weights=settings.FACTOR_WEIGHTS)
     for s in scored:
         s["mispricing_score"] = s["factor_score"]
     scored.sort(key=lambda x: x["factor_score"], reverse=True)

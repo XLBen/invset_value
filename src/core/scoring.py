@@ -1,6 +1,6 @@
 """多因子精排引擎 — Phase 2: 8 维度因子打分（满分 100）
 
-因子体系：
+因子体系（权重可在 settings.FACTOR_WEIGHTS 调整，默认 = 各因子分值上限）：
   ① 估值折价 (25)   PE/PB 相对行业中位数折扣 → 保留价值核心
   ② 盈利质量 (20)   F-Score + CFO/NI + DuPont 杠杆检测 → 过滤价值陷阱
   ③ FCF 收益率 (15)  (OCF-CAPEX)/市值 → 现金不说谎
@@ -15,9 +15,25 @@ import pandas as pd
 
 from src.config import settings
 
+# 各因子当前实现的分值上限（也是默认权重）。
+# 权重缩放：factor_score = raw × (weight / DEFAULT_FACTOR_MAX[k])，默认权重时不变。
+DEFAULT_FACTOR_MAX = {
+    "valuation": 25.0,
+    "quality": 20.0,
+    "fcf": 15.0,
+    "profitability": 12.0,
+    "growth": 10.0,
+    "momentum": 8.0,
+    "safety": 7.0,
+    "capital": 3.0,
+}
 
-def compute_factor_scores(row, pe_med, pb_med) -> dict:
-    """主入口：对单只股票进行 8 因子打分。返回 {total, factors: {...}}"""
+
+def compute_factor_scores(row, pe_med, pb_med, weights: dict | None = None) -> dict:
+    """主入口：对单只股票进行 8 因子打分。返回 {total, factors: {...}}
+
+    weights: 各因子权重（满分体系）。None → 使用默认上限（等价 v1 行为）。
+    """
 
     factors = {}
 
@@ -30,19 +46,25 @@ def compute_factor_scores(row, pe_med, pb_med) -> dict:
     factors["safety"] = _f_safety(row)
     factors["capital"] = _f_capital_allocation(row)
 
-    total = round(sum(factors.values()), 1)
+    w = weights or DEFAULT_FACTOR_MAX
+    scaled = {
+        k: v * (w.get(k, DEFAULT_FACTOR_MAX[k]) / DEFAULT_FACTOR_MAX[k])
+        for k, v in factors.items()
+    }
+
+    total = round(sum(scaled.values()), 1)
 
     return {
         "total": total,
-        "factors": factors,
+        "factors": scaled,
     }
 
 
-def compute_batch(stocks: list, pe_med, pb_med) -> list:
+def compute_batch(stocks: list, pe_med, pb_med, weights: dict | None = None) -> list:
     """批量打分，返回带 factor_score 和 factor_detail 的 stock 列表"""
     results = []
     for stock in stocks:
-        f = compute_factor_scores(stock, pe_med, pb_med)
+        f = compute_factor_scores(stock, pe_med, pb_med, weights)
         stock["factor_score"] = f["total"]
         stock["factor_detail"] = f["factors"]
         results.append(stock)
