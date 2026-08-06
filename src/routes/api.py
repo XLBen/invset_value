@@ -6,7 +6,8 @@ import os
 import urllib.parse
 
 from src.config import settings
-from src.core.moat import analyze_one
+from src.core.moat import analyze_cached
+from src.infrastructure.ai_cache import AiCache
 
 
 def _clean(obj):
@@ -49,7 +50,8 @@ def handle_analyze(query_string: str, market: str = "us") -> dict:
         return {"error": f"Stock {ticker} not found"}
 
     try:
-        result = analyze_one(
+        result = analyze_cached(
+            market, AiCache(),
             stock_info["ticker"],
             stock_info.get("name", ticker),
             stock_info.get("industry", ""),

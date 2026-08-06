@@ -182,7 +182,7 @@ def run(market_code: str = "us"):
         moat_results = {r["ticker"]: "（未配置 API Key）" for _, r in df.head(settings.TOP_N).iterrows()}
     else:
         t_ai = time.monotonic()
-        moat_results = analyze_top_n(df)
+        moat_results = analyze_top_n(df, market=market.code)
         _ok(f"{len(moat_results)} 只完成，{time.monotonic() - t_ai:.0f}s")
 
     # ── Step 4: 导出 ──
