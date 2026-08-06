@@ -5,8 +5,9 @@ import json
 import os
 import sys
 import urllib.parse
+
 from src.config import settings
-from src.routes.api import handle_data, handle_health, handle_analyze
+from src.routes.api import handle_analyze, handle_data, handle_health
 
 
 class ReaderServer(http.server.SimpleHTTPRequestHandler):
@@ -77,7 +78,7 @@ def run(market: str = "us"):
         print(f"\n❌ output/{market}/data.json 不存在，请先运行: python3 app.py {market}")
         sys.exit(1)
 
-    with open(json_path, "r", encoding="utf-8") as f:
+    with open(json_path, encoding="utf-8") as f:
         data = json.load(f)
     print("=" * 60)
     print(f"  📈 {data.get('market_name', data.get('market', '?'))}价值投资 · 错杀股阅读器")
@@ -91,7 +92,7 @@ def run(market: str = "us"):
     ReaderServer.project_root = project_root
     url = f"http://localhost:{settings.SERVER_PORT}"
     print(f"\n🚀 阅读器已启动: {url}")
-    print(f"   Ctrl+C 退出\n")
+    print("   Ctrl+C 退出\n")
     print("-" * 60)
 
     try:

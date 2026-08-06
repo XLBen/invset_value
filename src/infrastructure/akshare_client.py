@@ -2,9 +2,11 @@
 
 import logging
 import warnings
+
 import pandas as pd
-from src.core.models import make_stock
+
 from src.config import settings
+from src.core.models import make_stock
 
 warnings.filterwarnings("ignore")
 logging.getLogger("akshare").setLevel(logging.CRITICAL)
@@ -12,9 +14,9 @@ logging.getLogger("akshare").setLevel(logging.CRITICAL)
 FULL_FETCH_BATCH = 300
 
 
-def fetch_all_stocks(tickers: list = None) -> list:
+def fetch_all_stocks(tickers: list | None = None) -> list:
     """从东财/腾讯回退抓取 A 股全量数据"""
-    print(f"\n🚀 使用 akshare 获取 A股数据...")
+    print("\n🚀 使用 akshare 获取 A股数据...")
 
     # ── ① 东方财富（最快最全：价/PE/PB/市值） ──
     try:
@@ -27,7 +29,7 @@ def fetch_all_stocks(tickers: list = None) -> list:
         print(f"   ⚠️  东方财富被屏蔽: {e}")
 
     # ── ② 腾讯（价/PE/市值，无 PB → 用 baostock 补） ──
-    print(f"   ↩️  回退到腾讯源...")
+    print("   ↩️  回退到腾讯源...")
     try:
         import akshare as ak
         df = ak.stock_zh_a_spot_tx()
@@ -80,9 +82,9 @@ def _parse_eastmoney(df: pd.DataFrame) -> list:
     return stocks
 
 
-def fetch_all_stocks_hk(tickers: list = None) -> list:
+def fetch_all_stocks_hk(tickers: list | None = None) -> list:
     """港股全量抓取：东财 stock_hk_spot_em → 新浪 stock_hk_spot 双源回退"""
-    print(f"\n🚀 使用 akshare 获取港股数据...")
+    print("\n🚀 使用 akshare 获取港股数据...")
 
     # ── ① 东方财富（全量含权证/GEM） ──
     try:
@@ -95,7 +97,7 @@ def fetch_all_stocks_hk(tickers: list = None) -> list:
         print(f"   ⚠️  东财港股被屏蔽: {e}")
 
     # ── ② 新浪（正股，已验证可用） ──
-    print(f"   ↩️  回退到新浪港股源...")
+    print("   ↩️  回退到新浪港股源...")
     try:
         import akshare as ak
         df = ak.stock_hk_spot()

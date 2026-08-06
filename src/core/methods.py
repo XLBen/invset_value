@@ -14,6 +14,7 @@
 """
 
 from dataclasses import dataclass
+
 from src.config import settings
 
 ALGO_SYMBOL = {"pe": "①", "pb": "②", "peg": "③", "graham": "④", "epv": "⑤"}

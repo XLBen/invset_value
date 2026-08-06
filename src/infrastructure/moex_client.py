@@ -1,16 +1,17 @@
 """MOEX 数据仓库 — 俄罗斯股票"""
 
-import requests
 import pandas as pd
-from src.core.models import make_stock
+import requests
+
 from src.config import settings
+from src.core.models import make_stock
 
 MOEX_BASE = "https://iss.moex.com/iss"
 
 
-def fetch_all_stocks(tickers: list = None) -> list:
+def fetch_all_stocks(tickers: list | None = None) -> list:
     """从 MOEX ISS API 抓取俄罗斯股票"""
-    print(f"\n🚀 使用 MOEX ISS API 获取俄罗斯股票...")
+    print("\n🚀 使用 MOEX ISS API 获取俄罗斯股票...")
 
     try:
         url = f"{MOEX_BASE}/engines/stock/markets/shares/securities.json"

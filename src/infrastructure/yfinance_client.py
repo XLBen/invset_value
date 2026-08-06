@@ -1,18 +1,19 @@
 """Yahoo Finance 数据仓库 —— TLS伪装 + 堆式延迟重试（指数退避+抖动）+ 探活止损 + 死信"""
 
-import yfinance as yf
-import pandas as pd
-import numpy as np
-import time
-import random
 import heapq
-import threading
 import logging
+import random
+import threading
+import time
 import warnings
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from typing import Any
+
+import yfinance as yf
+
 from src.config import settings
 from src.core.models import make_stock
-from src.infrastructure.financials import candidate_floor, fetch_yf_financials, _progress
+from src.infrastructure.financials import _progress, candidate_floor, fetch_yf_financials
 from src.infrastructure.ratelimit import RateLimiter
 
 warnings.filterwarnings("ignore")
@@ -68,7 +69,7 @@ def _parse_proxies():
 def _make_browser_session(proxy: str | None = None):
     """创建伪装成 Chrome 的请求 Session（TLS 指纹 + 随机 UA + 完整请求头）"""
     if HAS_CURL_CFFI:
-        sess = curl_requests.Session()
+        sess: Any = curl_requests.Session()
         sess.impersonate = "chrome120"
         sess.timeout = 15
     else:
@@ -386,7 +387,7 @@ def fetch_all_stocks(tickers: list, queue=None, market=None, enrich: bool = True
     if _proxy_list:
         print(f"   🌐 代理池: {len(_proxy_list)} 个")
     else:
-        print(f"   ⚠️  直连模式（建议配置 YAHOO_PROXIES 降低封禁风险）")
+        print("   ⚠️  直连模式（建议配置 YAHOO_PROXIES 降低封禁风险）")
 
     while heap:
         now = time.monotonic()
@@ -398,7 +399,7 @@ def fetch_all_stocks(tickers: list, queue=None, market=None, enrich: bool = True
         batch_n = random.randint(batch_min, batch_max) if settings.YAHOO_BATCH_JITTER else FULL_FETCH_BATCH
         batch_n = min(batch_n, len(heap))
 
-        ready = []
+        ready: list = []
         while len(ready) < batch_n and heap and heap[0][0] <= now:
             item = heapq.heappop(heap)
             if item[3] != "new":
@@ -436,7 +437,7 @@ def fetch_all_stocks(tickers: list, queue=None, market=None, enrich: bool = True
                     heapq.heappush(heap, (time.monotonic() + backoff, attempts + 1, t, reason))
 
         label = "下载基础数据" if not enrich else "抓取数据"
-        fails = {}
+        fails: dict[str, int] = {}
         for k, v in fail_reasons.items():
             label_key = {"network_timeout": "超时", "invalid_symbol": "无效", "empty_response": "空响应",
                          "rate_limited": "限流"}.get(k, k)
@@ -460,12 +461,12 @@ def fetch_all_stocks(tickers: list, queue=None, market=None, enrich: bool = True
                     if attempt < MAX_PROBE_ATTEMPTS - 1:
                         time.sleep(PROBE_COOLDOWN)
                 if not recovered:
-                    print(f"\n  ⛔ 止损退出: Yahoo 持续限流，无法恢复")
+                    print("\n  ⛔ 止损退出: Yahoo 持续限流，无法恢复")
                     break
             consecutive_fails = 0
 
     if queue:
-        for t, reason in ok_reasons.items():
+        for t, _reason in ok_reasons.items():
             queue.mark_success(t)
         for t, reason in dlq.items():
             queue.mark_failure(t, reason)
@@ -476,7 +477,7 @@ def fetch_all_stocks(tickers: list, queue=None, market=None, enrich: bool = True
     line = "─" * 45
     print(f"\n{line}")
     print(f"  抓取完成: {total} 请求")
-    reasons = {}
+    reasons: dict[str, int] = {}
     for reason in ok_reasons.values():
         reasons[reason or "success"] = reasons.get(reason or "success", 0) + 1
     for reason in dlq.values():

@@ -1,9 +1,10 @@
 """Web API 路由处理"""
 
 import json
-import os
 import math
+import os
 import urllib.parse
+
 from src.config import settings
 from src.core.moat import analyze_one
 
@@ -22,7 +23,7 @@ def load_data(market: str = "us") -> dict:
     json_path = os.path.join(settings.OUTPUT_DIR, market, "data.json")
     if not os.path.exists(json_path):
         return {"error": f"data.json not found for {market}. Run the screener first."}
-    with open(json_path, "r", encoding="utf-8") as f:
+    with open(json_path, encoding="utf-8") as f:
         return _clean(json.load(f))
 
 

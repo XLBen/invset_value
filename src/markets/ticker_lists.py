@@ -2,8 +2,9 @@
 
 import sys
 import time
-from src.infrastructure.helpers import fetch_json, fetch_html_tables, is_valid_ticker
+
 from src.config import settings
+from src.infrastructure.helpers import fetch_html_tables, fetch_json, is_valid_ticker
 
 
 def get_tickers(market) -> list:
@@ -97,7 +98,7 @@ def _from_github() -> list:
     try:
         r = requests.get(url, headers={"User-Agent": "Mozilla/5.0"}, timeout=15)
         r.raise_for_status()
-        tickers = [l.strip() for l in r.text.split("\n") if is_valid_ticker(l.strip())]
+        tickers = [line.strip() for line in r.text.split("\n") if is_valid_ticker(line.strip())]
         print(f"   ✅ GitHub 静态列表: {len(tickers)} 只")
         return tickers
     except Exception as e:

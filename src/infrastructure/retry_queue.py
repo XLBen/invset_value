@@ -2,9 +2,9 @@
 
 import json
 import os
-import time
-from dataclasses import dataclass, field, asdict
+from dataclasses import asdict, dataclass
 from datetime import datetime
+
 from src.config import settings
 
 # 可恢复的失败原因（应重试）
@@ -139,7 +139,7 @@ class RetryQueue:
 
     @property
     def stats(self) -> dict:
-        by_reason = {}
+        by_reason: dict[str, int] = {}
         for r in self.pending.values():
             by_reason[r.reason] = by_reason.get(r.reason, 0) + 1
         return {
@@ -148,7 +148,7 @@ class RetryQueue:
             "by_reason": by_reason,
         }
 
-    def flush_stats_to_settle(self, settled: dict[str, int]):
+    def flush_stats_to_settle(self, settled: dict[str, str]):
         """批量结算：将本轮结果写入队列并保存"""
         for ticker, reason in settled.items():
             if reason == "success":

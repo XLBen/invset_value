@@ -1,7 +1,7 @@
 """令牌桶限速器（支持间隔抖动，拟人化行为）"""
 
-import time
 import random
+import time
 
 
 class RateLimiter:

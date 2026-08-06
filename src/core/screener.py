@@ -9,18 +9,21 @@ Phase 5: 8 因子精排（scoring.compute_factor_scores）
 Phase 6: 排序 + 行业集中度封顶
 """
 
-import pandas as pd
 from collections import Counter
-from src.core.methods import evaluate_all, algo_count, ALGO_SYMBOL
-from src.core.industry import (
-    classify, FRAMEWORK_FINANCIAL, FRAMEWORK_NAMES,
-    max_financial_pct, max_single_industry_pct, is_financial,
-)
-from src.core.quality import compute_quality
-from src.core.scoring import compute_factor_scores, compute_batch
-from src.infrastructure.financials import candidate_floor
-from src.config import settings
 
+import pandas as pd
+
+from src.config import settings
+from src.core.industry import (
+    FRAMEWORK_FINANCIAL,
+    FRAMEWORK_NAMES,
+    classify,
+    is_financial,
+)
+from src.core.methods import ALGO_SYMBOL, algo_count, evaluate_all
+from src.core.quality import compute_quality
+from src.core.scoring import compute_batch
+from src.infrastructure.financials import candidate_floor
 
 # ── Phase 0: 质量基础过滤 ─────────────────────────────────────────────────────
 
@@ -97,7 +100,6 @@ def _compute_ind_medians(df: pd.DataFrame) -> tuple:
 
 def _valuation_screen(df: pd.DataFrame, market_code: str, pe_med, pb_med) -> list:
     """对每只股票运行五算法估值，至少 1 个算法合格（qualifies=True）才通过初筛"""
-    n_algos = algo_count(market_code)
     passed = []
 
     for _, row in df.iterrows():

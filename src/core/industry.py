@@ -86,9 +86,8 @@ def is_financial(row) -> bool:
     return classify(row) == FRAMEWORK_FINANCIAL
 
 
-def framework_cap_constraints(framework: int) -> tuple:
-    """返回 (框架评分系数, 最终结果最大占比)。
-    金融股框架系数×0.55（系统性压制），上限20%。特殊框架上限15%。"""
+def framework_cap_constraints(framework: int) -> float:
+    """返回框架评分系数（金融股×0.55 系统性压制）。"""
     return FRAMEWORK_COEF.get(framework, 1.0)
 
 

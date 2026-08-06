@@ -10,6 +10,8 @@ F-Score说明 (Piotroski 2000):
   7-9: 高质量价值股        ← 评分加权
 """
 
+from typing import Any
+
 from src.config import settings
 
 
@@ -153,8 +155,8 @@ def _ps_asset_turnover_improving(row, level) -> int:
 
 def _dupont_decompose(row, level: int) -> dict:
     """ROE = 净利率 × 资产周转率 × 权益乘数。缺数据返回降级版。"""
-    result = {"is_leverage_roe": False, "leverage_ratio": None, "net_margin": None,
-              "asset_turnover": None, "roe_dupont": None}
+    result: dict[str, Any] = {"is_leverage_roe": False, "leverage_ratio": None, "net_margin": None,
+                              "asset_turnover": None, "roe_dupont": None}
 
     roe = row.get("roe")
     if not roe:

@@ -19,6 +19,8 @@ import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
+from typing import Any
+
 from src.config import settings
 
 
@@ -471,7 +473,7 @@ def _bs_targets(market, stocks) -> list:
     return targets
 
 
-def _bs_login() -> any:
+def _bs_login() -> Any:
     """登录 baostock，失败返回 None"""
     try:
         import baostock as bs
@@ -533,7 +535,7 @@ def fetch_financials_bs_phase2(market, stocks, passing_tickers: set) -> None:
     """cn：baostock 深度补填 Phase 2（资产负债表+现金流，仅对通过估值初筛的股票）。"""
     targets = [s for s in stocks if s.get("ticker") in passing_tickers]
     if not targets:
-        print(f"   ℹ️  baostock 深度补填: 无入围股票，跳过")
+        print("   ℹ️  baostock 深度补填: 无入围股票，跳过")
         return
 
     print(f"   🏦 baostock 深度补填(Phase2): {len(targets)} 只入围（资产负债表+现金流 → F-Score）", flush=True)

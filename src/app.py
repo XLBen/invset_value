@@ -21,6 +21,7 @@
 
 import sys
 import traceback
+
 from src.controllers import cli, web
 
 
@@ -52,8 +53,8 @@ def main():
 
 def _run_all():
     """全球全市场扫描"""
-    from src.markets.registry import markets
     from src.controllers import cli
+    from src.markets.registry import markets
 
     codes = list(markets.keys())
     print("=" * 60)

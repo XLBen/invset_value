@@ -1,23 +1,26 @@
 """CLI 控制器 —— 全球市场派发 + 进度 & 诊断 & 重试队列"""
 
-import sys
 import os
-import time
 import shutil
+import sys
+import time
+
 import pandas as pd
+
 from src.config import settings
+from src.core.export import export
+from src.core.moat import analyze_top_n
+from src.core.screener import print_preview, run_pipeline
 from src.infrastructure.cache import detect_cache_date, load_cached, save_cache
+from src.infrastructure.retry_queue import RetryQueue
 from src.infrastructure.yfinance_client import (
-    fetch_all_stocks as yahoo_fetch,
     check_connectivity,
 )
-from src.infrastructure.retry_queue import RetryQueue
+from src.infrastructure.yfinance_client import (
+    fetch_all_stocks as yahoo_fetch,
+)
 from src.markets.registry import markets
 from src.markets.ticker_lists import get_tickers
-from src.core.screener import run_pipeline, print_preview
-from src.core.moat import analyze_top_n
-from src.core.export import export
-
 
 _TOTAL_STEPS = 5
 
@@ -45,7 +48,7 @@ def run(market_code: str = "us"):
     if market is None:
         print(f"❌ 未知市场: {market_code}")
         print(f"   可用市场: {', '.join(markets.keys())}")
-        print(f"   用法: python3 app.py [市场代码]")
+        print("   用法: python3 app.py [市场代码]")
         sys.exit(1)
 
     print("=" * 60)
@@ -112,7 +115,8 @@ def run(market_code: str = "us"):
         # cn: baostock 两阶段补基础面（Phase1 基础 → Phase2 深度仅入围）
         if market.code == "cn" and market.use_akshare:
             from src.infrastructure.financials import (
-                fetch_financials_bs_phase1, fetch_financials_bs_phase2,
+                fetch_financials_bs_phase1,
+                fetch_financials_bs_phase2,
             )
             fetch_financials_bs_phase1(market, stocks)
             df = pd.DataFrame(stocks)
@@ -124,7 +128,7 @@ def run(market_code: str = "us"):
     print(f"      ⏱  耗时 {t_elapsed:.0f}s")
 
     # ── Step 2: 五算法估值与入选 ──
-    _header(f"五算法估值（E/P收益/PB-ROE/PEG/Graham/EPV，任一达标即入选）", 2)
+    _header("五算法估值（E/P收益/PB-ROE/PEG/Graham/EPV，任一达标即入选）", 2)
     result = run_pipeline(df, market)
     if result[0] is None or len(result[0]) == 0:
         _fail("无股票满足任一算法买入条件")
@@ -239,7 +243,6 @@ def _yahoo_fallback(market, queue, connectivity_check) -> list:
         print("  → Yahoo 被限流 | 网络不通")
         sys.exit(1)
 
-    from src.markets.ticker_lists import get_tickers
     tickers = get_tickers(market)
     if len(tickers) < 20:
         _fail(f"股票列表仅 {len(tickers)} 只")

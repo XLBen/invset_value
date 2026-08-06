@@ -1,13 +1,14 @@
 """通用工具函数"""
 
 import io
-import requests
+
 import pandas as pd
+import requests
 
 UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36"
 
 
-def fetch_json(url: str, headers: dict = None, timeout: int = 15) -> dict:
+def fetch_json(url: str, headers: dict | None = None, timeout: int = 15) -> dict:
     h = {"User-Agent": UA}
     if headers:
         h.update(headers)
@@ -16,7 +17,7 @@ def fetch_json(url: str, headers: dict = None, timeout: int = 15) -> dict:
     return r.json()
 
 
-def fetch_html_tables(url: str, headers: dict = None, timeout: int = 15) -> list:
+def fetch_html_tables(url: str, headers: dict | None = None, timeout: int = 15) -> list:
     h = {"User-Agent": UA}
     if headers:
         h.update(headers)

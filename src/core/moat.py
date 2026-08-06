@@ -1,10 +1,10 @@
 """AI 护城河分析服务 —— DeepSeek 结构化输出"""
 
-import time
-import requests
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from src.config import settings
 
+import requests
+
+from src.config import settings
 
 PROMPT_TEMPLATE = """分析 {name}（{ticker}）的护城河。行业: {industry}，PE:{pe} PB:{pb} ROE:{roe}%，收入增长:{revenue_growth}% 盈利增长:{earnings_growth}%。
 
