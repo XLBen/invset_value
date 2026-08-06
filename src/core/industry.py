@@ -9,13 +9,6 @@ FRAMEWORK_SPECIAL = 5    # 特殊(控股/亏损转机)
 
 FRAMEWORK_NAMES = {0: "金融", 1: "周期", 2: "科技成长", 3: "REIT", 4: "通用", 5: "特殊"}
 
-FRAMEWORK_COEF = {
-    0: 0.55, 1: 0.85, 2: 0.90, 3: 0.80, 4: 1.00, 5: 0.60,
-}
-
-_MAX_FINANCIAL_PCT = 0.20
-_MAX_SINGLE_INDUSTRY_PCT = 0.30
-
 # ── 关键词映射 ──────────────────────────────────────────────────────────────
 
 _FINANCIAL = {
@@ -84,16 +77,3 @@ def _fallback_special(row, preferred: int) -> int:
 
 def is_financial(row) -> bool:
     return classify(row) == FRAMEWORK_FINANCIAL
-
-
-def framework_cap_constraints(framework: int) -> float:
-    """返回框架评分系数（金融股×0.55 系统性压制）。"""
-    return FRAMEWORK_COEF.get(framework, 1.0)
-
-
-def max_financial_pct() -> float:
-    return _MAX_FINANCIAL_PCT
-
-
-def max_single_industry_pct() -> float:
-    return _MAX_SINGLE_INDUSTRY_PCT

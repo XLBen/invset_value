@@ -54,18 +54,6 @@ BS_TIME_BUDGET = 1500         # cn baostock 补基础面全局时间预算(秒)�
 CAGR5_MAX_THRESHOLD = 50.0      # CAGR5 > 50% → 触发清洗（大概率数据异常）
 CAGR5_ANALYST_CONFLICT = 1.3    # CAGR5 / 分析师预期 > 1.3 且方向一致 → 取分析师
 CAGR5_FALLBACK_RATE = 10.0      # 分析师为负时，CAGR5异常 → 下调至该值
-GROWTH_MIN_YEARS = 3            # 有效数据年度数 < 3 → CAGR5 打 6 折
-
-# === 多因子精排权重（满分 100） =================================================
-
-FACTOR_WEIGHT_VALUATION = 25    # 估值折价（PE/PB 相对行业中位数）
-FACTOR_WEIGHT_QUALITY = 20      # 盈利质量（F-Score + CFO/NI + 低权责制）
-FACTOR_WEIGHT_FCF = 15          # FCF 收益率
-FACTOR_WEIGHT_PROFITABILITY = 12 # 盈利能力（ROE + 净利率，杠杆 ROE 降权）
-FACTOR_WEIGHT_GROWTH = 10       # 成长合理性（正增长 + 低 PEG）
-FACTOR_WEIGHT_MOMENTUM = 8      # 价格动量（距 52 周低点距离）
-FACTOR_WEIGHT_SAFETY = 7        # 财务安全（低负债 + 流动比率 + 股息合理）
-FACTOR_WEIGHT_CAPITAL = 3       # 资本配置（回购收益率 + 股息率）
 
 # === DuPont 杠杆 ROE 惩罚 ======================================================
 
@@ -75,7 +63,6 @@ LEVERAGE_ROE_DIVISOR = 3.0      # ROE = ROE / (equity_multiplier / DIVISOR)，�
 # === 筛选阈值 ==============================================================
 
 MIN_ROE = 0.05
-MIN_EPS = 0
 MIN_MARKET_CAP = 1e9
 MAX_PE = 50
 
@@ -90,15 +77,11 @@ SMALL_CAP_TIER2 = 3e8        # <3亿 → 微盘，直接跳过（噪音大且流
 SMALL_CAP_PE_LIMIT = 50      # 小盘 PE>50 → 快筛丢弃
 SMALL_CAP_ROE_LIMIT = 5      # 小盘 ROE<5% → 快筛丢弃
 
-# === 质量防火墙 (2026新增) ====================================================
+# === 质量防火墙 ================================================================
 
 MIN_F_SCORE = 3                 # Piotroski F-Score 最低通过线（≤3=价值陷阱→排除）
 MAX_FINANCIAL_PCT = 0.20        # 金融股在结果中最大占比
 MAX_SINGLE_INDUSTRY_PCT = 0.30  # 单一行业最大占比
-MAX_DIVIDEND_YIELD = 8.0        # 股息率>8%触发可持续性警告
-CYCLE_PEAK_EPS_RATIO = 1.5      # EPS/5年均值>1.5 → 周期顶部警告
-MAX_DEBT_EQUITY_NONFIN = 300.0  # 非金融D/E>300% → 杠杆警告
-LEVERAGE_ROE_THRESHOLD = 5.0    # 权益乘数>5 → 杠杆ROE识别(DuPont)
 
 # === 输出 & 缓存 ===========================================================
 
