@@ -93,6 +93,43 @@ class TestValuation:
         assert results["pe"].qualifies is False
 
 
+# ── screener.screen_one 估值初筛 ────────────────────────────────────────────────
+
+class TestScreenOne:
+    @staticmethod
+    def _empty_medians():
+        return pd.Series(dtype=float), pd.Series(dtype=float)
+
+    def test_qualifying_stock_passes(self):
+        from src.core.screener import screen_one
+
+        pe_med, pb_med = self._empty_medians()
+        row = dict(_VAL, _framework=4)
+        out = screen_one(row, "us", pe_med, pb_med)
+        assert out is not None
+        assert out["qualified"]  # 非空（≥1 算法）
+        assert out["fair_price"] == pytest.approx(12.38, abs=1e-2)
+        assert out["upside"] == pytest.approx(54.7, abs=1e-1)
+        assert out["n_algos_pass"] == 2
+
+    def test_non_qualifying_stock_returns_none(self):
+        from src.core.screener import screen_one
+
+        pe_med, pb_med = self._empty_medians()
+        row = {"price": 100.0, "eps": 1.0, "avg_eps": 1.0, "roe": 4.0,
+               "loss_years_5": 0, "market": "us", "_framework": 4}
+        assert screen_one(row, "us", pe_med, pb_med) is None
+
+    def test_financial_flag(self):
+        from src.core.screener import screen_one
+
+        pe_med, pb_med = self._empty_medians()
+        row = dict(_VAL, _framework=0)
+        out = screen_one(row, "us", pe_med, pb_med)
+        assert out is not None
+        assert "金融" in out["_flags"]
+
+
 # ── scoring 因子打分 ───────────────────────────────────────────────────────────
 
 class TestScoring:

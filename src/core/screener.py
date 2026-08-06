@@ -50,12 +50,8 @@ def quality_filter(df: pd.DataFrame, floor: float) -> pd.DataFrame:
 # ── Phase 1: Piotroski F-Score 淘汰价值陷阱 ────────────────────────────────────
 
 def _compute_fscore_and_penalties(df: pd.DataFrame) -> pd.DataFrame:
-    qualities = []
-    levels = []
-    for _, row in df.iterrows():
-        q = compute_quality(row.to_dict())
-        qualities.append(q)
-        levels.append(q.get("data_level", 1))
+    qualities = df.apply(lambda r: compute_quality(r.to_dict()), axis=1).tolist()
+    levels = [q.get("data_level", 1) for q in qualities]
 
     df = df.copy()
     df["_f_score"] = [q["f_score"] for q in qualities]
@@ -81,10 +77,7 @@ def _compute_fscore_and_penalties(df: pd.DataFrame) -> pd.DataFrame:
 # ── Phase 2: 行业分类 ─────────────────────────────────────────────────────────
 
 def _classify_industries(df: pd.DataFrame) -> pd.DataFrame:
-    frameworks = []
-    for _, row in df.iterrows():
-        frameworks.append(classify(row.to_dict()))
-    df["_framework"] = frameworks
+    df["_framework"] = df.apply(lambda r: classify(r.to_dict()), axis=1).tolist()
     return df
 
 
@@ -98,44 +91,51 @@ def _compute_ind_medians(df: pd.DataFrame) -> tuple:
 
 # ── Phase 4: 五算法估值初筛 ────────────────────────────────────────────────────
 
+def screen_one(r: dict, market_code: str, pe_med, pb_med) -> dict | None:
+    """对单只股票运行五算法估值。至少 1 个算法合格返回扩充后的记录，否则返回 None。"""
+    ind = r.get("industry", "Other")
+    fw = r["_framework"]
+    is_fin = is_financial(r)
+
+    ind_pe = pe_med.get(ind) if ind in pe_med.index else None
+    ind_pb = pb_med.get(ind) if ind in pb_med.index else None
+
+    algos = evaluate_all(r, market_code, ind_pe, ind_pb, fw, is_fin)
+    qualifying = [a for a in algos if a.qualifies]
+    if not qualifying:
+        return None
+
+    out = r.copy()
+    for a in algos:
+        out[f"fv_{a.key}"] = a.fair_value
+        out[f"score_{a.key}"] = a.score
+        out[f"penalty_{a.key}"] = a.penalty
+
+    out["qualified"] = "".join(ALGO_SYMBOL[a.key] for a in qualifying)
+    fair = sum(a.fair_value for a in qualifying) / len(qualifying)
+    out["fair_price"] = round(fair, 2)
+    out["upside"] = round((fair - r["price"]) / r["price"] * 100, 1)
+    out["n_algos_pass"] = len(qualifying)
+
+    flags = []
+    if fw == FRAMEWORK_FINANCIAL:
+        flags.append("金融")
+    if r.get("_is_leverage_roe"):
+        flags.append("杠杆ROE")
+    out["_flags"] = ";".join(flags)
+
+    return out
+
+
 def _valuation_screen(df: pd.DataFrame, market_code: str, pe_med, pb_med) -> list:
     """对每只股票运行五算法估值，至少 1 个算法合格（qualifies=True）才通过初筛"""
-    passed = []
-
-    for _, row in df.iterrows():
-        r = row.to_dict()
-        ind = r.get("industry", "Other")
-        fw = r["_framework"]
-        is_fin = is_financial(r)
-
-        ind_pe = pe_med.get(ind) if ind in pe_med.index else None
-        ind_pb = pb_med.get(ind) if ind in pb_med.index else None
-
-        algos = evaluate_all(r, market_code, ind_pe, ind_pb, fw, is_fin)
-        qualifying = [a for a in algos if a.qualifies]
-        if not qualifying:
-            continue
-
-        out = r.copy()
-        for a in algos:
-            out[f"fv_{a.key}"] = a.fair_value
-            out[f"score_{a.key}"] = a.score
-            out[f"penalty_{a.key}"] = a.penalty
-
-        out["qualified"] = "".join(ALGO_SYMBOL[a.key] for a in qualifying)
-        fair = sum(a.fair_value for a in qualifying) / len(qualifying)
-        out["fair_price"] = round(fair, 2)
-        out["upside"] = round((fair - r["price"]) / r["price"] * 100, 1)
-        out["n_algos_pass"] = len(qualifying)
-
-        flags = []
-        if fw == FRAMEWORK_FINANCIAL:
-            flags.append("金融")
-        if r.get("_is_leverage_roe"):
-            flags.append("杠杆ROE")
-        out["_flags"] = ";".join(flags)
-
-        passed.append(out)
+    results = df.apply(
+        lambda row: screen_one(row.to_dict(), market_code, pe_med, pb_med),
+        axis=1,
+    ).tolist()
+    passed = [r for r in results if r is not None]
+    print(f"   🎯 估值初筛: {len(passed)}/{len(df)} 只通过（≥1算法合格）")
+    return passed
 
     print(f"   🎯 估值初筛: {len(passed)}/{len(df)} 只通过（≥1算法合格）")
     return passed
