@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>价值投资 · 错杀股筛选</title>
+<style>
+:root{--grn:#04AA6D;--grn2:#059862;--gry:#282A35;--bg1:#fff;--bg2:#f8f9fa;--bg3:#e9ecef;--tx1:#212529;--tx2:#555;--tx3:#888;--rd:8px}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Source Sans Pro','Segoe UI',Roboto,sans-serif;background:#f0f2f5;color:var(--tx1);line-height:1.6}
+.container{max-width:1400px;margin:0 auto;padding:0 20px 40px}
+
+.header{background:var(--gry);color:#fff;text-align:center;padding:48px 20px;border-radius:0 0 var(--rd) var(--rd);margin-bottom:24px}
+.header h1{font-size:2rem;font-weight:700}
+.header .sub{color:rgba(255,255,255,.7);font-size:.9rem;margin-top:6px;display:flex;justify-content:center;gap:20px}
+
+.stats{display:grid;grid-template-columns:repeat(5,1fr);gap:14px;margin-bottom:28px}
+.stat-card{background:var(--bg1);border-radius:var(--rd);padding:20px 16px;text-align:center;box-shadow:0 1px 3px rgba(0,0,0,.08);border-left:4px solid var(--grn)}
+.stat-card .v{font-size:1.6rem;font-weight:700;color:var(--grn)}
+.stat-card .l{font-size:.75rem;color:var(--tx3);margin-top:4px;text-transform:uppercase;letter-spacing:.5px}
+
+.section-title{font-size:1.15rem;font-weight:700;margin:32px 0 14px;color:var(--gry);border-left:4px solid var(--grn);padding-left:12px}
+
+.top-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:16px;margin-bottom:28px}
+.tc{background:var(--bg1);border-radius:var(--rd);padding:20px;box-shadow:0 1px 4px rgba(0,0,0,.08);transition:box-shadow .2s;border:1px solid #e9ecef}
+.tc:hover{box-shadow:0 4px 12px rgba(0,0,0,.12)}
+.tch{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px}
+.rank{font-size:.7rem;font-weight:700;color:#fff;padding:2px 8px;border-radius:20px;display:inline-block}
+.rank.g{background:var(--grn)}
+.rank.s{background:#bbb}
+.rank.b{background:#cd853f}
+.rank.n{background:#ddd;color:#999}
+.sym{font-weight:700;font-size:1.05rem;color:var(--gry)}
+.nm{font-size:.78rem;color:var(--tx3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tcp{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;padding-bottom:10px;border-bottom:1px solid var(--bg3)}
+.tcp .cur{font-size:.82rem;color:var(--tx3)}
+.tcp .tgt{font-size:1.1rem;font-weight:700;color:var(--grn)}
+.tcp .up{font-size:.8rem;font-weight:700;padding:3px 10px;border-radius:20px;background:rgba(4,170,109,.1);color:var(--grn)}
+.cm{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:10px}
+.cm div{text-align:center;padding:8px 4px;background:var(--bg2);border-radius:6px}
+.cm .ml{font-size:.62rem;color:var(--tx3);text-transform:uppercase}
+.cm .mv{font-size:.85rem;font-weight:600}
+.cact{text-align:center}
+
+.moat-box{font-size:.8rem;line-height:1.8;background:var(--bg2);border-radius:var(--rd);padding:14px;margin-top:10px;border-left:4px solid var(--grn)}
+.moat-box div{margin-bottom:3px}
+.moat-k{color:#e74c3c;font-weight:600}
+.moat-s{color:#f39c12;font-weight:600}
+.moat-g{color:var(--grn);font-weight:600}
+.moat-b{color:#3498db;font-weight:600}
+
+.toolbar{display:flex;gap:10px;margin-bottom:12px;align-items:center;flex-wrap:wrap}
+.search-box{flex:1;min-width:180px;border:1px solid #ccc;border-radius:6px;padding:9px 14px;font-size:.85rem;outline:none;background:var(--bg1)}
+.search-box:focus{border-color:var(--grn);box-shadow:0 0 0 3px rgba(4,170,109,.15)}
+.sort-select{border:1px solid #ccc;border-radius:6px;padding:9px 12px;font-size:.82rem;outline:none;background:var(--bg1);cursor:pointer}
+
+.btn{border:none;border-radius:6px;padding:8px 16px;font-size:.82rem;cursor:pointer;transition:all .15s;font-weight:600}
+.btn-grn{background:var(--grn);color:#fff}
+.btn-grn:hover{background:var(--grn2)}
+.btn-az{background:var(--bg1);color:var(--grn);border:1px solid var(--grn);font-size:.75rem;padding:5px 12px;border-radius:20px}
+.btn-az:hover{background:var(--grn);color:#fff}
+.btn-az.done{background:var(--grn);color:#fff;cursor:pointer}
+.btn-az.loading{opacity:.6;cursor:wait}
+.btn-az.off{color:#ccc;border-color:#ddd;cursor:not-allowed}
+
+.table-wrap{overflow-x:auto;background:var(--bg1);border-radius:var(--rd);box-shadow:0 1px 3px rgba(0,0,0,.08)}
+table{width:100%;border-collapse:collapse;font-size:.8rem}
+thead th{background:var(--gry);color:#fff;padding:11px 14px;text-align:left;font-weight:600;border-bottom:2px solid var(--grn);white-space:nowrap;cursor:pointer;user-select:none}
+thead th:hover{color:var(--grn)}
+thead th.sorted{color:var(--grn)}
+tbody td{padding:10px 14px;border-bottom:1px solid var(--bg3);white-space:nowrap}
+tbody tr:hover{background:rgba(4,170,109,.04)}
+.up-cell{font-weight:700;padding:3px 10px;border-radius:20px;display:inline-block;min-width:50px;text-align:center;background:rgba(4,170,109,.1);color:var(--grn)}
+.score-dot{display:inline-block;height:6px;border-radius:3px;margin-right:6px;vertical-align:middle}
+.score-dot.lo{background:#e74c3c}
+.score-dot.md{background:#f39c12}
+.score-dot.hi{background:var(--grn)}
+
+.pagination{display:flex;justify-content:center;align-items:center;gap:6px;margin-top:16px}
+.pg-btn{border:1px solid #ddd;border-radius:6px;padding:6px 12px;background:var(--bg1);color:var(--tx1);cursor:pointer;font-size:.78rem;font-weight:600}
+.pg-btn:hover:not(:disabled){border-color:var(--grn);color:var(--grn)}
+.pg-btn:disabled{opacity:.3;cursor:default}
+.pg-btn.active{background:var(--grn);border-color:var(--grn);color:#fff}
+.pg-info{font-size:.78rem;color:var(--tx3)}
+
+.moat-row td{background:var(--bg2);padding:0 10px 10px;border-bottom:2px solid var(--grn)}
+
+@media(max-width:900px){.stats{grid-template-columns:repeat(3,1fr)}.top-grid{grid-template-columns:1fr}}
+@media(max-width:600px){.stats{grid-template-columns:repeat(2,1fr)}.header h1{font-size:1.4rem}}
+</style>
+</head>
+<body>
+
+<div class="container">
+
+<div class="header">
+  <h1 id="page-title">价值投资 · 错杀股筛选</h1>
+  <div class="sub">
+    <span id="header-date">数据日期: --</span>
+    <span id="ai-badge">AI: --</span>
+  </div>
+</div>
+
+<div class="stats">
+  <div class="stat-card"><div class="v" id="stat-fetched">--</div><div class="l">全量抓取</div></div>
+  <div class="stat-card"><div class="v" id="stat-screened">--</div><div class="l">初筛通过</div></div>
+  <div class="stat-card"><div class="v" id="stat-undervalued">--</div><div class="l">被低估</div></div>
+  <div class="stat-card"><div class="v" id="stat-upside">--</div><div class="l">平均上升空间</div></div>
+  <div class="stat-card"><div class="v" id="stat-topscore">--</div><div class="l">最高错杀评分</div></div>
+</div>
+
+<div class="section-title">最被错杀的 10 只股票</div>
+<div class="top-grid" id="top-grid"></div>
+
+<div class="section-title">全部股票 <span style="font-size:.78rem;color:var(--tx3);font-weight:400" id="table-count">(共 -- 只)</span></div>
+
+<div class="toolbar">
+  <input class="search-box" id="search" placeholder="搜索股票代码或名称...">
+  <select class="sort-select" id="sort">
+    <option value="score-desc">错杀评分 ↓</option>
+    <option value="score-asc">错杀评分 ↑</option>
+    <option value="upside-desc">上升空间 ↓</option>
+    <option value="upside-asc">上升空间 ↑</option>
+    <option value="pe-asc">PE ↑</option>
+    <option value="pe-desc">PE ↓</option>
+    <option value="roe-desc">ROE ↓</option>
+  </select>
+  <span class="btn btn-grn" id="btn-analyze-all">分析前10护城河</span>
+</div>
+
+<div class="table-wrap">
+<table>
+<thead><tr>
+  <th data-sort="rank">#</th><th data-sort="ticker">代码</th><th data-sort="name">名称</th><th data-sort="industry">行业</th>
+  <th data-sort="price">当前价</th><th data-sort="fair_price">合理价</th><th data-sort="upside">上升空间</th>
+  <th data-sort="score">评分</th><th data-sort="pe">PE</th><th data-sort="pb">PB</th><th data-sort="roe">ROE</th><th data-sort="div_yield">股息</th><th>护城河</th>
+</tr></thead>
+<tbody id="table-body"></tbody>
+</table>
+</div>
+
+<div class="pagination" id="pagination"></div>
+</div>
+
+<script>
+let allStocks=[],moatResults={},apiAvailable=false,currentSort={field:'factor_score',order:'desc'},currentPage=1,PER_PAGE=25;
+
+async function init(){
+  try{
+    const r=await fetch('/api/data'),d=await r.json();
+    if(d.error){document.body.innerHTML=`<div class="container" style="padding-top:60px"><h2 style="color:#e74c3c">${esc(d.error)}</h2></div>`;return}
+    allStocks=d.stocks||[];moatResults=d.moat_results||{};apiAvailable=d.stats?.api_key_available||false;
+    document.getElementById('header-date').textContent=d.date||'--';
+    document.getElementById('ai-badge').textContent=apiAvailable?'DeepSeek 已接入':'DeepSeek 未配置';
+    const mn=d.market_name||d.market||'';
+    document.getElementById('page-title').textContent=mn+' · 价值投资错杀股筛选';
+    document.title=mn+' · 错杀股筛选';
+    renderStats(d.stats);renderTop10();renderTable();setupEvents();
+  }catch(e){document.body.innerHTML=`<div class="container" style="padding-top:60px"><h2 style="color:#e74c3c">数据加载失败</h2><p style="color:var(--tx2)">${esc(e.message)}</p><p style="color:var(--tx3);font-size:.8rem">请先运行 CLI 生成数据</p></div>`}
+}
+
+function renderStats(s){
+  if(!s)return;
+  document.getElementById('stat-fetched').textContent=s.total_fetched?.toLocaleString()||'--';
+  document.getElementById('stat-screened').textContent=s.total_screened?.toLocaleString()||'--';
+  document.getElementById('stat-undervalued').textContent=s.total_undervalued||'--';
+  document.getElementById('stat-upside').textContent=(s.avg_upside??'--')+'%';
+  document.getElementById('stat-topscore').textContent=s.max_score||'--';
+}
+
+function formatMoat(m){
+  if(!m)return'';
+  return m.replace(/护城河：/g,'<div><span class="moat-k">🏰 护城河</span> ').replace(/护城河强度：/g,'<span class="moat-s">📊 强度</span> ').replace(/优势：/g,'<span class="moat-g">✅ 优势</span> ').replace(/劣势：/g,'<span class="moat-b">⚠️ 劣势</span> ').replace(/\n/g,'</div><div>')+'</div>';
+}
+
+function renderTop10(){
+  const g=document.getElementById('top-grid'),t10=allStocks.slice(0,10);
+  g.innerHTML=t10.map((s,i)=>{
+    const rl=i<3?['g','s','b'][i]:'n',lb=i<3?'#'+(i+1):'#'+(i+1),
+      moat=moatResults[s.ticker]||'',has=moat&&!moat.startsWith('（未配置')&&!moat.startsWith('分析失败');
+    let btn='';
+    if(apiAvailable){
+      if(has)btn=`<button class="btn btn-az done" onclick="toggleCardMoat(this,'${esc(s.ticker)}')">护城河 ✓</button>`;
+      else btn=`<button class="btn btn-az" onclick="requestCardMoat(this,'${esc(s.ticker)}')">分析护城河</button>`;
+    }else btn=`<button class="btn btn-az off">需 Key</button>`;
+    return`<div class="tc">
+      <div class="tch"><div><span class="rank ${rl}">${lb}</span> <span class="sym">${esc(s.ticker)}</span></div><div class="nm">${esc(s.name)} · ${esc(s.industry)}</div></div>
+      <div class="tcp"><span class="cur">$${fmt(s.price)}</span><span style="color:var(--tx3)">→</span><span class="tgt">$${fmt(s['fair_price'])}</span><span class="up">+${s['upside']}%</span></div>
+      <div class="cm">
+        <div><div class="ml">PE</div><div class="mv">${fmt(s.pe)}</div></div>
+        <div><div class="ml">PB</div><div class="mv">${fmt(s.pb)}</div></div>
+        <div><div class="ml">ROE</div><div class="mv">${fmt(s.roe)}%</div></div>
+        <div><div class="ml">评分</div><div class="mv" style="color:var(--grn)">${fmt(s.factor_score||s.mispricing_score)}</div></div>
+      </div>
+      <div class="cact">${btn}</div>
+      <div class="moat-box" id="cmoat-${esc(s.ticker)}" style="display:${has?'block':'none'}">${has?formatMoat(moat):''}</div>
+    </div>`;
+  }).join('');
+}
+
+function toggleCardMoat(btn,ticker){
+  const el=document.getElementById('cmoat-'+ticker);
+  if(!el)return;
+  el.style.display=el.style.display==='none'?'block':'none';
+  btn.textContent=el.style.display==='none'?'护城河 ✓':'收起';
+}
+async function requestCardMoat(btn,ticker){
+  btn.textContent='分析中...';btn.classList.add('loading');btn.disabled=true;
+  try{
+    const r=await fetch('/api/analyze?ticker='+encodeURIComponent(ticker)),d=await r.json();
+    if(d.result){moatResults[ticker]=d.result;renderTop10();renderTable();}
+    else throw new Error(d.error||'错误');
+  }catch(e){btn.textContent='重试';btn.classList.remove('loading');btn.disabled=false}
+}
+
+function getSortedStocks(){
+  let s=[...allStocks],q=document.getElementById('search').value.toLowerCase();
+  if(q)s=s.filter(x=>x.ticker.toLowerCase().includes(q)||(x.name||'').toLowerCase().includes(q));
+  s.sort((a,b)=>{
+    let va=a[currentSort.field]??0,vb=b[currentSort.field]??0;
+    if(typeof va==='string'){va=va.toLowerCase();vb=(vb||'').toLowerCase()}
+    return va<vb?currentSort.order==='asc'?-1:1:va>vb?currentSort.order==='asc'?1:-1:0;
+  });
+  return s;
+}
+
+function renderTable(){
+  const sorted=getSortedStocks();
+  document.getElementById('table-count').textContent='(共 '+sorted.length+' 只)';
+  const tp=Math.ceil(sorted.length/PER_PAGE);
+  if(currentPage>tp)currentPage=Math.max(1,tp);
+  const start=(currentPage-1)*PER_PAGE,page=sorted.slice(start,start+PER_PAGE),tb=document.getElementById('table-body');
+  tb.innerHTML='';
+  page.forEach((s,i)=>{
+    const rank=start+i+1,sc=s.factor_score||s.mispricing_score||0,
+      scColor=sc>=60?'hi':sc>=40?'md':'lo',sw=Math.min(100,sc),
+      moat=moatResults[s.ticker]||'',has=moat&&!moat.startsWith('（未配置')&&!moat.startsWith('分析失败');
+    let btn='';
+    if(apiAvailable){
+      if(has)btn=`<button class="btn btn-az done" onclick="toggleRowMoat(this,'${esc(s.ticker)}')">✓</button>`;
+      else btn=`<button class="btn btn-az" onclick="requestRowMoat(this,'${esc(s.ticker)}')">分析</button>`;
+    }else btn=`<button class="btn btn-az off">-</button>`;
+    tb.innerHTML+=`
+      <tr>
+        <td style="color:var(--tx3)">${rank}</td><td style="font-weight:700">${esc(s.ticker)}</td>
+        <td style="max-width:120px;overflow:hidden;text-overflow:ellipsis">${esc(s.name)}</td>
+        <td style="font-size:.72rem;color:var(--tx3)">${esc(s.industry)}</td>
+        <td>$${fmt(s.price)}</td><td style="color:var(--grn);font-weight:600">$${fmt(s['fair_price'])}</td>
+        <td><span class="up-cell">+${s['upside']}%</span></td>
+        <td><span class="score-dot ${scColor}" style="width:${sw*.6}px"></span><span style="color:${sc>=60?'var(--grn)':sc>=40?'#f39c12':'#e74c3c'}">${fmt(s.factor_score||s.mispricing_score)}</span></td>
+        <td>${fmt(s.pe)}</td><td>${fmt(s.pb)}</td><td>${fmt(s.roe)}%</td><td>${fmt(s.div_yield)}%</td>
+        <td>${btn}</td>
+      </tr>`;
+  });
+  renderPagination(tp);
+}
+
+function toggleRowMoat(btn,ticker){
+  const tr=btn.closest('tr'),exist=tr.nextElementSibling;
+  if(exist&&exist.classList.contains('moat-row')){exist.remove();btn.textContent='✓';return}
+  const moat=moatResults[ticker]||'',row=document.createElement('tr');
+  row.className='moat-row';
+  row.innerHTML=`<td colspan="13"><div class="moat-box">${formatMoat(moat)}</div></td>`;
+  tr.after(row);btn.textContent='−';
+}
+async function requestRowMoat(btn,ticker){
+  btn.textContent='...';btn.classList.add('loading');btn.disabled=true;
+  try{
+    const r=await fetch('/api/analyze?ticker='+encodeURIComponent(ticker)),d=await r.json();
+    if(d.result){moatResults[ticker]=d.result;renderTable();renderTop10();}
+    else throw new Error(d.error||'错误');
+  }catch(e){btn.textContent='重试';btn.classList.remove('loading');btn.disabled=false}
+}
+
+function renderPagination(tp){
+  const el=document.getElementById('pagination');
+  if(tp<=1){el.innerHTML='';return}
+  let h=`<button class="pg-btn" onclick="goPage(${currentPage-1})" ${currentPage<=1?'disabled':''}>‹</button>`;
+  for(let i=1;i<=tp;i++){
+    if(i===1||i===tp||(i>=currentPage-2&&i<=currentPage+2))h+=`<button class="pg-btn${i===currentPage?' active':''}" onclick="goPage(${i})">${i}</button>`;
+    else if(i===currentPage-3||i===currentPage+3)h+=`<span class="pg-info">...</span>`;
+  }
+  h+=`<button class="pg-btn" onclick="goPage(${currentPage+1})" ${currentPage>=tp?'disabled':''}>›</button>`;
+  el.innerHTML=h;
+}
+function goPage(p){
+  const s=getSortedStocks(),tp=Math.ceil(s.length/PER_PAGE);
+  currentPage=Math.max(1,Math.min(p,tp));renderTable();window.scrollTo({top:400,behavior:'smooth'});
+}
+
+function setupEvents(){
+  document.getElementById('search').addEventListener('input',debounce(()=>{currentPage=1;renderTable()},250));
+  document.getElementById('sort').addEventListener('change',function(){
+    const[f,o]=this.value.split('-'),m={score:'factor_score',upside:'upside',pe:'pe',pb:'pb',roe:'roe',div_yield:'div_yield'};
+    currentSort={field:m[f]||f,order:o};renderTable();
+  });
+  document.querySelectorAll('th[data-sort]').forEach(th=>{th.addEventListener('click',function(){
+    const f=this.dataset.sort,m={rank:'factor_score',ticker:'ticker',name:'name',industry:'industry',price:'price',target:'fair_price',upside:'upside',score:'factor_score',pe:'pe',pb:'pb',roe:'roe',div_yield:'div_yield'},mapped=m[f]||f;
+    if(currentSort.field===mapped)currentSort.order=currentSort.order==='asc'?'desc':'asc';
+    else{currentSort.field=mapped;currentSort.order='desc'}
+    renderTable();document.querySelectorAll('th').forEach(t=>t.classList.remove('sorted'));this.classList.add('sorted');
+  })});
+  document.getElementById('btn-analyze-all').addEventListener('click',async()=>{
+    if(!apiAvailable){alert('未配置 DeepSeek API Key');return}
+    const top10=allStocks.slice(0,10);
+    for(const s of top10){
+      if(moatResults[s.ticker]&&!moatResults[s.ticker].startsWith('（未配置')&&!moatResults[s.ticker].startsWith('分析失败'))continue;
+      try{const r=await fetch('/api/analyze?ticker='+encodeURIComponent(s.ticker)),d=await r.json();if(d.result)moatResults[s.ticker]=d.result}catch(e){}
+    }
+    renderTop10();renderTable();
+  });
+}
+
+function esc(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
+function fmt(v){return v!=null?(typeof v==='number'?(Number.isInteger(v)?v:v.toFixed(2)):v):'--'}
+function debounce(fn,ms){let t;return(...args)=>{clearTimeout(t);t=setTimeout(()=>fn(...args),ms)}}
+
+init();
+</script>
+</body>
+</html>
