@@ -13,9 +13,6 @@ env/
 # 输出（生成的缓存/Excel/JSON，不入库）
 output/
 
-# 测试 golden 输入 fixture（录制的外部数据快照）
-tests/fixtures/*.parquet
-
 # 环境变量
 .env
 

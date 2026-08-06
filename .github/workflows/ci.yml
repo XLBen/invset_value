@@ -1,0 +1,26 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 安装 uv
+        uses: astral-sh/setup-uv@v5
+
+      - name: 锁定依赖同步
+        run: uv sync --frozen
+
+      - name: lint (ruff)
+        run: uv run ruff check src tests
+
+      - name: type check (mypy)
+        run: uv run mypy src
+
+      - name: 测试 + golden 回归
+        run: uv run pytest

@@ -14,13 +14,13 @@ src/
     methods.py     五算法估值（PE/PB/PEG/Graham/EPV）
     quality.py     Piotroski F-Score / DuPont / 财务健康
     industry.py    行业分类 → 估值框架分配
-    screener.py    管道编排（纯函数组合）
-    moat.py        DeepSeek 护城河分析（客户端，结果缓存见 P2）
+    screener.py    管道编排（纯函数组合，screen_one 单股初筛）
+    moat.py        DeepSeek 护城河分析（带 sqlite 缓存）
+  web/            FastAPI 应用（create_app(market)）+ IP 限流
   markets/       市场注册表与 ticker 列表
-  infrastructure/ IO 适配：yfinance/akshare/baostock/moex + 缓存/重试/限速
-  config/        配置（v1 常量模块，P3 迁 pydantic-settings）
-  controllers/   CLI / Web 入口
-  routes/        旧 Web API（P4 迁 FastAPI）
+  infrastructure/ IO 适配：yfinance/akshare/baostock/moex + 缓存/重试/限速/AI缓存
+  config/         pydantic-settings 单一配置源（PEP562 模块级访问兼容）
+  cli.py          typer 命令（run/serve/clean），app.py 为旧式兼容转调
 ```
 
 ## 关键约定
@@ -28,9 +28,9 @@ src/
 1. **行为不变铁律**：任何重构必须通过 `tests/test_screener_golden.py`
    （对 `tests/fixtures/*.parquet` 跑管线，与 `tests/golden/*.json` 逐位比对）。
 2. **字段唯一来源**：`src/domain/models.py::Stock`。内部字段（`_` 前缀）
-   经 `extra="allow"` 透传，导出边界统一剥离（P2）。
-3. **评分权重可配置**：`settings.FACTOR_WEIGHTS`，默认 = 各因子上限
-   （`src/core/scoring.py::DEFAULT_FACTOR_MAX`），调权重不影响其余行为。
+   经 `extra="allow"` 透传，导出边界统一剥离（P2 未完成项）。
+3. **配置单一来源**：`src/config/settings.py` 为 pydantic-settings，
+   全项目 `settings.X` 经模块级 `__getattr__` 委托实例。
 
 ## 数据流
 
@@ -40,15 +40,17 @@ src/
 
 ## 测试
 
-- `tests/golden/`：基准输出；`tests/fixtures/`：录制的外部数据（gitignore）
+- `tests/golden/`：基准输出；`tests/fixtures/`：录制的外部数据（已入库）
 - `tests/golden/generate.py`：重新生成基准（仅当**有意**改变行为时）
-- 单元测试：`tests/test_core_units.py`（算法）、`tests/test_models_schema.py`（模型）
+- 单元测试：`tests/test_core_units.py`（算法）、`tests/test_models_schema.py`（模型）、
+  `tests/test_ai_cache.py`、`tests/test_settings.py`、`tests/test_web.py`
 
 ## 路线图
 
 - P0 地基 ✅（uv/ruff/mypy/pytest/golden）
-- P1 领域层（清理 ✅ / 单测 ✅ / pydantic schema ✅ / 权重可配置 ✅）
-- P2 数据适配层（provider 端口、重试下沉、AI 缓存）
-- P3 CLI + pydantic-settings
-- P4 Web（FastAPI + 安全修复）
-- P5 日志 / CI / 收尾
+- P1 领域层 ✅（清理 / 单测 / pydantic schema / 权重可配置 / 去 iterrows）
+- P2-A AI 缓存 ✅；P2-B provider 端口 / P2-C retry 下沉（待做）
+- P3 CLI+配置 ✅（typer / pydantic-settings）
+- P4 Web ✅（FastAPI + 目录遍历防护 + AI 限流）
+- P5 CI ✅（GitHub Actions）；日志体系（CLI 仍用 print，作为工具 UX）
+
