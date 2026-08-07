@@ -26,6 +26,11 @@ def _clean_json(obj):
     return obj
 
 
+def _strip_internal(record: dict) -> dict:
+    """剥离管道内部字段（下划线前缀），不进入对外导出。"""
+    return {k: v for k, v in record.items() if not k.startswith("_")}
+
+
 def export(df: pd.DataFrame, moat_results: dict, market: str = "us", market_name: str = "") -> tuple:
     out_dir = os.path.join(settings.OUTPUT_DIR, market)
     os.makedirs(out_dir, exist_ok=True)
@@ -76,7 +81,7 @@ def _export_json(df_out: pd.DataFrame, moat_results: dict, out_dir: str, market:
             "max_score": round(float(score.max()), 2) if not score.empty else 0,
             "api_key_available": bool(settings.DEEPSEEK_API_KEY),
         },
-        "stocks": df_out.to_dict(orient="records"),
+        "stocks": [_strip_internal(r) for r in df_out.to_dict(orient="records")],
         "moat_results": moat_results,
     }
     with open(json_path, "w", encoding="utf-8") as f:

@@ -13,6 +13,7 @@ import yfinance as yf
 
 from src.config import settings
 from src.core.models import make_stock
+from src.infrastructure.backoff import exponential_backoff
 from src.infrastructure.financials import _progress, candidate_floor, fetch_yf_financials
 from src.infrastructure.ratelimit import RateLimiter
 
@@ -164,14 +165,7 @@ def _probe() -> bool:
         return False
 
 
-def _backoff(attempt: int) -> float:
-    """
-    指数退避 + 抖动：attempt=1 → 30±30s，2 → 60±60s，... 封顶 600s。
-    抖动避免"打雷效应"（大批失败同时重试再次压垮服务）。
-    """
-    base = min(settings.RETRY_BACKOFF_BASE * (2 ** (attempt - 1)), settings.RETRY_BACKOFF_CAP)
-    jitter = base * settings.RETRY_JITTER
-    return base + random.uniform(0, jitter)
+# ── 指数退避 + 抖动：见 src.infrastructure.backoff ─────────────────────────────
 
 
 def fetch_one(ticker: str, market=None, limiter=None, enrich: bool = True) -> tuple:
@@ -433,7 +427,12 @@ def fetch_all_stocks(tickers: list, queue=None, market=None, enrich: bool = True
                     settled += 1
                 else:
                     retry_pool += 1
-                    backoff = _backoff(attempts + 1)
+                    backoff = exponential_backoff(
+                        attempts + 1,
+                        base=settings.RETRY_BACKOFF_BASE,
+                        cap=settings.RETRY_BACKOFF_CAP,
+                        jitter=settings.RETRY_JITTER,
+                    )
                     heapq.heappush(heap, (time.monotonic() + backoff, attempts + 1, t, reason))
 
         label = "下载基础数据" if not enrich else "抓取数据"
