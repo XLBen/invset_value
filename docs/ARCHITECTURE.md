@@ -9,16 +9,21 @@
 src/
   domain/        纯逻辑、零 IO、零 print —— 全部可单测
     models.py      Stock pydantic schema（字段唯一来源）+ make_stock/EXPORT_COL_MAP
+  data/          数据源端口
+    providers.py    MarketDataProvider Protocol + Yahoo/AkshareCn/AkshareHk/Moex 适配器
+                    resolve_provider(market) 取代 cli 的 if/elif 市场特判
   core/          v1 遗留核心（重构过渡区，逐步并入 domain/）
     scoring.py     8 因子打分（权重来自 settings.FACTOR_WEIGHTS，可调）
     methods.py     五算法估值（PE/PB/PEG/Graham/EPV）
     quality.py     Piotroski F-Score / DuPont / 财务健康
     industry.py    行业分类 → 估值框架分配
     screener.py    管道编排（纯函数组合，screen_one 单股初筛）
+    export.py      导出（data.json 剥离内部 _ 字段）
     moat.py        DeepSeek 护城河分析（带 sqlite 缓存）
   web/            FastAPI 应用（create_app(market)）+ IP 限流
   markets/       市场注册表与 ticker 列表
   infrastructure/ IO 适配：yfinance/akshare/baostock/moex + 缓存/重试/限速/AI缓存
+                  backoff.py（指数退避纯函数）
   config/         pydantic-settings 单一配置源（PEP562 模块级访问兼容）
   cli.py          typer 命令（run/serve/clean），app.py 为旧式兼容转调
 ```
@@ -49,7 +54,7 @@ src/
 
 - P0 地基 ✅（uv/ruff/mypy/pytest/golden）
 - P1 领域层 ✅（清理 / 单测 / pydantic schema / 权重可配置 / 去 iterrows）
-- P2-A AI 缓存 ✅；P2-B provider 端口 / P2-C retry 下沉（待做）
+- P2 ✅（AI 缓存 / provider 端口 / 退避下沉 / 导出边界剥离内部字段）
 - P3 CLI+配置 ✅（typer / pydantic-settings）
 - P4 Web ✅（FastAPI + 目录遍历防护 + AI 限流）
 - P5 CI ✅（GitHub Actions）；日志体系（CLI 仍用 print，作为工具 UX）

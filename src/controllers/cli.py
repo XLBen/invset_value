@@ -11,16 +11,11 @@ from src.config import settings
 from src.core.export import export
 from src.core.moat import analyze_top_n
 from src.core.screener import print_preview, run_pipeline
+from src.data.providers import resolve_provider
 from src.infrastructure.cache import detect_cache_date, load_cached, save_cache
 from src.infrastructure.retry_queue import RetryQueue
-from src.infrastructure.yfinance_client import (
-    check_connectivity,
-)
-from src.infrastructure.yfinance_client import (
-    fetch_all_stocks as yahoo_fetch,
-)
+from src.infrastructure.yfinance_client import check_connectivity
 from src.markets.registry import markets
-from src.markets.ticker_lists import get_tickers
 
 _TOTAL_STEPS = 5
 
@@ -82,28 +77,8 @@ def run(market_code: str = "us"):
         _ok(f"缓存命中 ({cache_date})，{len(df)} 只")
     else:
         fresh_fetch = True
-        if market.code == "hk":
-            # 港股：akshare 拿全量 ticker（含小盘），再走 Yahoo 两阶段补基本面
-            from src.infrastructure.akshare_client import fetch_all_stocks_hk as hk_fetch
-            hk_raw = hk_fetch()
-            if hk_raw:
-                hk_tickers = [s["ticker"] for s in hk_raw if s.get("ticker")]
-                _warn(f"港股 akshare 获取 {len(hk_tickers)} 只 ticker，走 Yahoo 补基本面")
-                stocks = _yahoo_fetch_tickers(hk_tickers, market, queue, check_connectivity)
-            else:
-                _warn("港股 akshare 失败，回退到 Yahoo Finance + Wikipedia 成分股")
-                stocks = _yahoo_fallback(market, queue, check_connectivity)
-        elif market.use_akshare:
-            from src.infrastructure.akshare_client import fetch_all_stocks as cn_fetch
-            stocks = cn_fetch()
-            if not stocks:
-                _warn("akshare 失败，回退到 Yahoo Finance + Wikipedia 成分股")
-                stocks = _yahoo_fallback(market, queue, check_connectivity)
-        elif market.use_moex:
-            from src.infrastructure.moex_client import fetch_all_stocks as ru_fetch
-            stocks = ru_fetch()
-        else:
-            stocks = _yahoo_fallback(market, queue, check_connectivity)
+        provider = resolve_provider(market)
+        stocks = provider.fetch(market, queue=queue, connectivity_check=check_connectivity)
 
         if not stocks:
             _fail("0 只数据")
@@ -235,30 +210,6 @@ def _print_coverage_note(market) -> None:
         srcs = [s[0] for s in market.sources] if market.sources else (market.wiki_pages if market.wiki_pages else [])
         n = len(srcs)
         print(f"   ⚠️  覆盖: 仅指数成分（{', '.join(srcs[:3])}{' 等' if n > 3 else ''}）。无免费全量源，小盘未纳入")
-
-
-def _yahoo_fallback(market, queue, connectivity_check) -> list:
-    """Yahoo Finance 通用数据获取"""
-    if not connectivity_check():
-        print("  → Yahoo 被限流 | 网络不通")
-        sys.exit(1)
-
-    tickers = get_tickers(market)
-    if len(tickers) < 20:
-        _fail(f"股票列表仅 {len(tickers)} 只")
-        sys.exit(1)
-
-    return _yahoo_fetch_tickers(tickers, market, queue, connectivity_check)
-
-
-def _yahoo_fetch_tickers(tickers, market, queue, connectivity_check) -> list:
-    """对指定 ticker 列表执行 Yahoo 两阶段抓取（先 info，后续 Phase2 补财报）"""
-    if not connectivity_check():
-        print("  → Yahoo 被限流 | 网络不通")
-        sys.exit(1)
-
-    todo = queue.get_todo(tickers)
-    return yahoo_fetch(todo, queue=queue, market=market, enrich=False)
 
 
 def clean(market_code: str = "us"):
