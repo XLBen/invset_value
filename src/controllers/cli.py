@@ -104,7 +104,8 @@ def run(market_code: str = "us"):
 
     # ── Step 2: 五算法估值与入选 ──
     _header("五算法估值（E/P收益/PB-ROE/PEG/Graham/EPV，任一达标即入选）", 2)
-    result = run_pipeline(df, market)
+    # 新抓取数据先做宽松候选扫描，避免在财报补填前误杀价值股。
+    result = run_pipeline(df, market, enforce_quality=not fresh_fetch)
     if result[0] is None or len(result[0]) == 0:
         _fail("无股票满足任一算法买入条件")
         sys.exit(1)
@@ -127,7 +128,7 @@ def run(market_code: str = "us"):
                 df = pd.DataFrame(records)
                 df.attrs["total_fetched"] = len(df)
                 save_cache(df, cache_date, market.code)
-                result = run_pipeline(df, market)
+                result = run_pipeline(df, market, enforce_quality=True)
                 if result[0] is None or len(result[0]) == 0:
                     _fail("补填财报后无股票满足买入条件")
                     sys.exit(1)
@@ -142,7 +143,8 @@ def run(market_code: str = "us"):
             fetch_financials_bs_phase2(market, stocks_records, passing_tickers)
             df = pd.DataFrame(stocks_records)
             df.attrs["total_fetched"] = len(df)
-            result = run_pipeline(df, market)
+            save_cache(df, cache_date, market.code)
+            result = run_pipeline(df, market, enforce_quality=True)
             if result[0] is None or len(result[0]) == 0:
                 _fail("深度补填后无股票满足买入条件")
                 sys.exit(1)
