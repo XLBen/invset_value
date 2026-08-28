@@ -35,7 +35,7 @@ uv run python -m src.cli --help
 
 ```
 抓取(yfinance/akshare/baostock/moex) → parquet 缓存
-→ 管线(质量过滤 → F-Score → 行业分类 → 五算法估值 → 8因子精排 → 行业封顶)
+→ 管线(宽松候选扫描 → 财报补填 → F-Score/数据完整度门槛 → 五算法估值 → 8因子精排 → 行业封顶)
 → Excel/JSON 导出 + DeepSeek 护城河（sqlite 缓存，当日复用）
 → Web 阅读器（FastAPI，防目录遍历 + AI 限流）
 ```

@@ -40,7 +40,7 @@ src/
 ## 数据流
 
 ```
-抓取(fetch) → parquet 缓存 → 管线(筛选→估值→评分→封顶) → Excel/JSON + AI护城河
+抓取(fetch) → parquet 缓存 → 管线(候选扫描→财报补填→质量门槛→估值→评分→封顶) → Excel/JSON + AI护城河
 ```
 
 ## 测试
@@ -58,4 +58,3 @@ src/
 - P3 CLI+配置 ✅（typer / pydantic-settings）
 - P4 Web ✅（FastAPI + 目录遍历防护 + AI 限流）
 - P5 CI ✅（GitHub Actions）；日志体系（CLI 仍用 print，作为工具 UX）
-
