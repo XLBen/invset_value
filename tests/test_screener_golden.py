@@ -70,3 +70,20 @@ def test_pipeline_matches_golden(golden, input_df, market_code):
         assert got.keys() == exp.keys(), "精排记录字段不一致"
         for k in exp:
             assert _same(got.get(k), exp[k]), f"all_scored.{k} 不一致: {got.get(k)!r} != {exp[k]!r}"
+
+
+def test_final_pipeline_rejects_level1_value_trap():
+    """宽松初筛可留候选，但最终结果不能让无财报的 F2 标的穿透。"""
+    import pandas as pd
+
+    row = {
+        "ticker": "TEST", "name": "test", "market": "cn", "sector": "Other",
+        "industry": "Other", "price": 5.0, "market_cap": 4e9, "eps": 1.0,
+        "avg_eps": 1.0, "pe": 5.0, "pb": 1.0, "bvps": 5.0, "roe": 15.0,
+        "earnings_growth": 5.0, "loss_years_5": 0,
+    }
+    capped, scored, _, _ = run_pipeline(
+        pd.DataFrame([row]), markets["cn"], enforce_quality=True
+    )
+    assert capped is None
+    assert scored is None

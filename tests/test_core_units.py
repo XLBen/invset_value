@@ -92,6 +92,12 @@ class TestValuation:
         results = {a.key: a for a in m.evaluate_all(row, "us")}
         assert results["pe"].qualifies is False
 
+    def test_cn_yoy_growth_is_discounted(self):
+        normal = m._conservative_growth(None, 370.0)
+        yoy = m._conservative_growth(None, 370.0, growth_is_yoy=True)
+        assert normal == pytest.approx(20.0)
+        assert yoy == pytest.approx(5.25)
+
 
 # ── screener.screen_one 估值初筛 ────────────────────────────────────────────────
 
@@ -211,6 +217,18 @@ class TestScoring:
         b = s.compute_factor_scores(row, pe_med, pb_med, weights=s.DEFAULT_FACTOR_MAX)
         assert a == b
 
+    def test_missing_data_does_not_get_default_factor_points(self):
+        row = {"industry": "Banks", "pe": 5.0, "pb": 1.0}
+        pe_med = pd.Series({"Banks": 10.0})
+        pb_med = pd.Series({"Banks": 2.0})
+        result = s.compute_factor_scores(row, pe_med, pb_med)
+
+        assert result["factors"]["fcf"] == 0.0
+        assert result["factors"]["growth"] == 0.0
+        assert result["factors"]["momentum"] == 0.0
+        assert result["factors"]["safety"] == 0.0
+        assert result["coverage"] < 0.5
+
 
 # ── quality 质量评分 ───────────────────────────────────────────────────────────
 
@@ -245,3 +263,12 @@ class TestQuality:
         assert q._data_level({"cfo_ni_ratio": 1.0}) == 2
         assert q._data_level({"avg_eps": 1.0, "eps_cagr5": 5.0}) == 2
         assert q._data_level({"roe": 10.0, "eps": 1.0}) == 1
+
+    def test_cfo_ratio_can_complete_quality_signal(self):
+        row = {
+            "roe": 12.0, "eps": 1.0, "cfo_ni_ratio": 1.2,
+            "equity_multiplier": 1.5,
+        }
+        res = q.compute_quality(row)
+        assert res["data_level"] == 2
+        assert res["f_score"] >= 3

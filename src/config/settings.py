@@ -33,9 +33,9 @@ class Settings(BaseSettings):
 
     # === 并发控制 ==============================================================
 
-    MAX_WORKERS_YAHOO: int = 3
+    MAX_WORKERS_YAHOO: int = 5
     MAX_WORKERS_AI: int = 5
-    REQUESTS_PER_SEC: float = 2.0
+    REQUESTS_PER_SEC: float = 3.0
     PROBE_INTERVAL: int = 100        # 每 N 只探活一次
     AUTO_PAUSE_THRESHOLD: int = 15   # 连续 N 次失败 → 探活停机
 
@@ -95,7 +95,8 @@ class Settings(BaseSettings):
 
     # === 质量防火墙 ================================================================
 
-    MIN_F_SCORE: int = 3              # Piotroski F-Score 最低通过线（≤3=价值陷阱→排除）
+    MIN_F_SCORE: int = 3              # Piotroski F-Score 最低通过线（低于此值排除）
+    MIN_FACTOR_COVERAGE: float = 0.50 # 最终结果至少覆盖一半因子数据
     MAX_FINANCIAL_PCT: float = 0.20   # 金融股在结果中最大占比
     MAX_SINGLE_INDUSTRY_PCT: float = 0.30  # 单一行业最大占比
 
@@ -131,4 +132,3 @@ def __getattr__(name: str):
     if hasattr(_inst, name):
         return getattr(_inst, name)
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
-

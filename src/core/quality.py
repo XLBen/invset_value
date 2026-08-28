@@ -77,6 +77,9 @@ def _ps_cfo_positive(row, level) -> int:
     if level < 2:
         return 0
     cfo = row.get("operating_cf")
+    if cfo is None:
+        ratio = row.get("cfo_ni_ratio")
+        return 1 if ratio is not None and ratio > 0 else 0
     return 1 if cfo is not None and cfo > 0 else 0
 
 
@@ -95,6 +98,9 @@ def _ps_cfo_gt_ni(row, level) -> int:
         return 0
     cfo = row.get("operating_cf")
     ni = row.get("net_income")
+    if cfo is None or ni is None:
+        ratio = row.get("cfo_ni_ratio")
+        return 1 if ratio is not None and ratio > 1 else 0
     if cfo is not None and ni is not None and cfo > ni:
         return 1
     return 0

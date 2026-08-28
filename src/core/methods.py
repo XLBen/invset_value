@@ -37,7 +37,7 @@ def _score(fair, price) -> float:
     return round(min(100.0, max(0.0, (fair / price - 1) * 100)), 1)
 
 
-def _conservative_growth(cagr=None, analyst=None) -> float | None:
+def _conservative_growth(cagr=None, analyst=None, growth_is_yoy: bool = False) -> float | None:
     """保守增长率估算，含 CAGR5 数据质量清洗：
     - CAGR5 > 50% 且分析师为正但远低 → 降级
     - CAGR5 > 50% 且分析师为负 → 大幅降级
@@ -52,6 +52,9 @@ def _conservative_growth(cagr=None, analyst=None) -> float | None:
         cands.append(analyst)
     if not cands:
         return None
+    if growth_is_yoy:
+        # 单季度同比只能作为弱证据，不能直接外推成长期增长率。
+        cands = [min(value, settings.GROWTH_CAP * 100) * 0.5 for value in cands]
     g = min(cands) * settings.PEG_GROWTH_DISCOUNT
     return min(g, settings.PEG_GROWTH_CAP * 100)
 
@@ -181,7 +184,10 @@ def _algo_peg(row, ind_pe_med=None, fw=4, is_fin=False) -> AlgoResult:
     if not price or price <= 0 or not pe or pe <= 0 or not eps or eps <= 0:
         return AlgoResult("peg", "PEG", None)
 
-    g = _conservative_growth(row.get("eps_cagr5"), row.get("earnings_growth"))
+    g = _conservative_growth(
+        row.get("eps_cagr5"), row.get("earnings_growth"),
+        row.get("_growth_is_yoy", False) or row.get("market") == "cn"
+    )
     dy = row.get("div_yield") or 0.0
     if g is None or g <= 0:
         return AlgoResult("peg", "PEG", None)
@@ -226,7 +232,10 @@ def _algo_graham(row, ind_pe_med=None, ind_pb_med=None, fw=4) -> AlgoResult:
     if not price or price <= 0 or not eps or eps <= 0:
         return AlgoResult("graham", "Graham", None)
 
-    g = _conservative_growth(row.get("eps_cagr5"), row.get("earnings_growth"))
+    g = _conservative_growth(
+        row.get("eps_cagr5"), row.get("earnings_growth"),
+        row.get("_growth_is_yoy", False) or row.get("market") == "cn"
+    )
     # 行业分级增长上限: 金融/周期 8%, 通用 15%
     if fw == 0:
         g_cap = settings.GROWTH_CAP_FINANCIAL * 100

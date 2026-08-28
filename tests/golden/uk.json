@@ -65,18 +65,20 @@
    "upside": 259.3,
    "n_algos_pass": 1,
    "_flags": "金融",
-   "factor_score": 53.1,
+   "factor_score": 49.2,
    "factor_detail": {
     "valuation": 9.142715559960358,
     "quality": 8.0,
     "fcf": 9.0,
     "profitability": 12.0,
-    "growth": 1.0,
-    "momentum": 8,
-    "safety": 6.0,
+    "growth": 0.0,
+    "momentum": 8.0,
+    "safety": 5.0,
     "capital": 0.0
    },
-   "mispricing_score": 53.1
+   "_factor_coverage": 0.88,
+   "_factor_confidence": 0.96,
+   "mispricing_score": 49.2
   }
  ],
  "all_scored": [
@@ -142,18 +144,20 @@
    "upside": 259.3,
    "n_algos_pass": 1,
    "_flags": "金融",
-   "factor_score": 53.1,
+   "factor_score": 49.2,
    "factor_detail": {
     "valuation": 9.142715559960358,
     "quality": 8.0,
     "fcf": 9.0,
     "profitability": 12.0,
-    "growth": 1.0,
-    "momentum": 8,
-    "safety": 6.0,
+    "growth": 0.0,
+    "momentum": 8.0,
+    "safety": 5.0,
     "capital": 0.0
    },
-   "mispricing_score": 53.1
+   "_factor_coverage": 0.88,
+   "_factor_confidence": 0.96,
+   "mispricing_score": 49.2
   }
  ]
 }

@@ -33,8 +33,16 @@ def quality_filter(df: pd.DataFrame, floor: float) -> pd.DataFrame:
         & df["market_cap"].notna() & (df["market_cap"] >= floor)
     )
     if "pe" in df.columns:
-        mask = mask & (df["pe"].notna() & (df["pe"] > 0))
-    if "eps" in df.columns:
+        earnings_value = (
+            df["pe"].notna() & (df["pe"] > 0)
+            & (df["eps"].notna() & (df["eps"] > 0) if "eps" in df.columns else True)
+        )
+        asset_value = (
+            df["pb"].notna() & (df["pb"] > 0)
+            & (df["bvps"].notna() & (df["bvps"] > 0) if "bvps" in df.columns else True)
+        ) if "pb" in df.columns else False
+        mask = mask & (earnings_value | asset_value)
+    elif "eps" in df.columns:
         mask = mask & (df["eps"].notna() & (df["eps"] > 0))
     if "roe" in df.columns:
         roe_ok = df["roe"].isna() | (df["roe"] >= settings.MIN_ROE * 100)
@@ -43,13 +51,13 @@ def quality_filter(df: pd.DataFrame, floor: float) -> pd.DataFrame:
     filtered = df[mask].copy()
     dropped = len(df) - len(filtered)
     if dropped > 0:
-        print(f"   🧹 质量基础过滤: 淘汰 {dropped} 只（PE≤0/ROE<{settings.MIN_ROE*100:.0f}%/无价格/市值不足）")
+        print(f"   🧹 质量基础过滤: 淘汰 {dropped} 只（无盈利或资产估值依据/ROE过低/无价格/市值不足）")
     return filtered
 
 
 # ── Phase 1: Piotroski F-Score 淘汰价值陷阱 ────────────────────────────────────
 
-def _compute_fscore_and_penalties(df: pd.DataFrame) -> pd.DataFrame:
+def _compute_fscore_and_penalties(df: pd.DataFrame, enforce_quality: bool = False) -> pd.DataFrame:
     qualities = df.apply(lambda r: compute_quality(r.to_dict()), axis=1).tolist()
     levels = [q.get("data_level", 1) for q in qualities]
 
@@ -66,6 +74,18 @@ def _compute_fscore_and_penalties(df: pd.DataFrame) -> pd.DataFrame:
     if len(extreme_traps) > 0:
         print(f"   🚫 极端价值陷阱: 淘汰 {len(extreme_traps)} 只(F≤1,Level≥2)")
     df = df[~((df["_data_level"] >= 2) & (df["_f_score"] <= 1))].copy()
+
+    if enforce_quality:
+        quality_mask = (
+            (df["_data_level"] >= 2)
+            & (df["_f_score"] >= settings.MIN_F_SCORE)
+        )
+        rejected = int((~quality_mask).sum())
+        if rejected:
+            print(
+                f"   🛡️  最终质量门槛: 淘汰 {rejected} 只（财报不完整或 F-Score<{settings.MIN_F_SCORE}）"
+            )
+        df = df[quality_mask].copy()
 
     low_q = df[(df["_f_score"] <= 3) & (df["_data_level"] >= 2)]
     if len(low_q) > 0:
@@ -148,7 +168,10 @@ def _factor_ranking(passed: list, pe_med, pb_med) -> list:
     scored = compute_batch(passed, pe_med, pb_med, weights=settings.FACTOR_WEIGHTS)
     for s in scored:
         s["mispricing_score"] = s["factor_score"]
-    scored.sort(key=lambda x: x["factor_score"], reverse=True)
+    scored.sort(
+        key=lambda x: (x["factor_score"], x.get("_factor_coverage", 0)),
+        reverse=True,
+    )
     return scored
 
 
@@ -184,7 +207,7 @@ def _apply_industry_caps(results: list, top_n: int) -> list:
 
 # ── 主管线 ─────────────────────────────────────────────────────────────────────
 
-def run_pipeline(df: pd.DataFrame, market=None) -> tuple:
+def run_pipeline(df: pd.DataFrame, market=None, enforce_quality: bool = False) -> tuple:
     if market is None:
         return None, None, None, None
 
@@ -198,7 +221,7 @@ def run_pipeline(df: pd.DataFrame, market=None) -> tuple:
         return None, None, None, None
 
     # Phase 1: Piotroski F-Score
-    df = _compute_fscore_and_penalties(df)
+    df = _compute_fscore_and_penalties(df, enforce_quality=enforce_quality)
     if len(df) == 0:
         print("\n❌ F-Score过滤后无股票")
         return None, None, None, None
@@ -221,6 +244,19 @@ def run_pipeline(df: pd.DataFrame, market=None) -> tuple:
 
     # Phase 5: 8 因子精排
     scored = _factor_ranking(passed, pe_med, pb_med)
+    if enforce_quality:
+        before = len(scored)
+        scored = [
+            s for s in scored
+            if s.get("_factor_coverage", 0) >= settings.MIN_FACTOR_COVERAGE
+        ]
+        if before != len(scored):
+            print(
+                f"   📚 数据完整度门槛: 淘汰 {before - len(scored)} 只（因子覆盖不足）"
+            )
+        if not scored:
+            print("\n⚠️  没有足够财务数据支持最终评分")
+            return None, None, None, None
 
     # Phase 6: 排序 + 行业上限
     top_n = settings.TOP_N

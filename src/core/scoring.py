@@ -52,11 +52,27 @@ def compute_factor_scores(row, pe_med, pb_med, weights: dict | None = None) -> d
         for k, v in factors.items()
     }
 
-    total = round(sum(scaled.values()), 1)
+    coverage_flags = {
+        "valuation": _has_valuation_data(row, pe_med, pb_med),
+        "quality": _has_any(row, "_f_score", "cfo_ni_ratio", "operating_cf"),
+        "fcf": _has_any(row, "operating_cf"),
+        "profitability": _has_any(row, "roe", "profit_margin"),
+        "growth": _has_any(row, "eps_cagr5", "earnings_growth", "revenue_growth"),
+        "momentum": _has_any(row, "low_52w", "high_52w"),
+        "safety": _has_any(row, "debt_to_equity", "current_ratio", "div_yield"),
+        "capital": _has_any(row, "shares_outstanding", "div_yield"),
+    }
+    coverage = sum(coverage_flags.values()) / len(coverage_flags)
+    raw_total = sum(scaled.values())
+    # 缺失数据不能拿满分。保留一部分原始分，避免把数据不全直接当作负面公司。
+    confidence = 0.70 + 0.30 * coverage
+    total = round(raw_total * confidence, 1)
 
     return {
         "total": total,
         "factors": scaled,
+        "coverage": round(coverage, 2),
+        "confidence": round(confidence, 2),
     }
 
 
@@ -67,8 +83,31 @@ def compute_batch(stocks: list, pe_med, pb_med, weights: dict | None = None) -> 
         f = compute_factor_scores(stock, pe_med, pb_med, weights)
         stock["factor_score"] = f["total"]
         stock["factor_detail"] = f["factors"]
+        stock["_factor_coverage"] = f["coverage"]
+        stock["_factor_confidence"] = f["confidence"]
         results.append(stock)
     return results
+
+
+def _has_value(value) -> bool:
+    if value is None:
+        return False
+    try:
+        return bool(pd.notna(value))
+    except (TypeError, ValueError):
+        return False
+
+
+def _has_any(row, *keys) -> bool:
+    return any(_has_value(row.get(key)) for key in keys)
+
+
+def _has_valuation_data(row, pe_med, pb_med) -> bool:
+    industry = row.get("industry", "Other")
+    return (
+        (_has_value(row.get("pe")) and row.get("pe") > 0 and industry in pe_med.index)
+        or (_has_value(row.get("pb")) and row.get("pb") > 0 and industry in pb_med.index)
+    )
 
 
 # ── ① 估值折价 (0-25) ────────────────────────────────────────────────────────
@@ -108,7 +147,7 @@ def _f_quality(row) -> float:
             score += 9
         elif f_score >= 4:
             score += 6
-        elif f_score >= 2:
+        elif f_score >= 3:
             score += 3
     else:
         if f_score >= 5:
@@ -120,7 +159,17 @@ def _f_quality(row) -> float:
 
     cfo = row.get("operating_cf")
     ni = row.get("net_income")
-    if cfo and ni and ni > 0:
+    ratio = row.get("cfo_ni_ratio")
+    if ratio is not None:
+        if ratio >= 1.2:
+            score += 8
+        elif ratio >= 1.0:
+            score += 6
+        elif ratio >= 0.8:
+            score += 4
+        elif ratio > 0:
+            score += 2
+    elif cfo and ni and ni > 0:
         ratio = cfo / ni
         if ratio >= 1.2:
             score += 8
@@ -145,7 +194,7 @@ def _f_fcf_yield(row) -> float:
     market_cap = row.get("market_cap")
 
     if not ocf or not market_cap or market_cap <= 0:
-        return 3.0
+        return 0.0
 
     if capex is not None:
         fcf = ocf + capex if capex < 0 else ocf - capex
@@ -214,7 +263,7 @@ def _f_profitability(row) -> float:
 # ── ⑤ 成长合理性 (0-10) ──────────────────────────────────────────────────────
 
 def _f_growth_sanity(row) -> float:
-    score = 5.0
+    score = 0.0
     cagr5 = row.get("eps_cagr5")
     analyst = row.get("earnings_growth")
     pe = row.get("pe")
@@ -242,9 +291,9 @@ def _f_growth_sanity(row) -> float:
             score -= 4
 
     if eps and eps > 0 and analyst is not None:
-        if analyst > 10:
+        if 10 < analyst <= 50:
             score += 2
-        elif analyst > 5:
+        elif 5 < analyst <= 10:
             score += 1
         elif analyst > 0:
             pass
@@ -271,16 +320,23 @@ def _f_growth_sanity(row) -> float:
         elif rg < 0:
             score -= 1
 
+    # 单季度同比暴增或供应商异常值不能直接贡献成长分。
+    if analyst is not None and analyst > 50 and cagr5 is None:
+        score -= 2
+
     return max(0, min(10, score))
 
 
 # ── ⑥ 价格动量 (0-8) ────────────────────────────────────────────────────────
 
 def _f_momentum(row) -> float:
-    score = 4.0
     low_52w = row.get("low_52w")
     high_52w = row.get("high_52w")
     price = row.get("price")
+    if not _has_any(row, "low_52w", "high_52w") or not _has_value(price):
+        return 0.0
+
+    score = 4.0
 
     if low_52w and price and low_52w > 0:
         pct_above_low = (price / low_52w - 1) * 100
@@ -310,16 +366,16 @@ def _f_momentum(row) -> float:
 # ── ⑦ 财务安全 (0-7) ─────────────────────────────────────────────────────────
 
 def _f_safety(row) -> float:
-    score = 4.0
     dte = row.get("debt_to_equity")
     cr = row.get("current_ratio")
     dy = row.get("div_yield") or 0
+    score = 3.0 if _has_any(row, "debt_to_equity", "current_ratio", "div_yield") else 0.0
 
     if dte is not None:
         if dte < 50:
             score += 2
         elif dte < 100:
-            score += 1
+            score += 2
         elif dte > 300:
             score -= 2
         elif dte > 200:
