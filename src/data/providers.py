@@ -36,23 +36,23 @@ class YahooProvider:
     name = "yahoo"
 
     def fetch(self, market, queue=None, connectivity_check=None) -> list:
-        if not connectivity_check():
+        if connectivity_check is not None and not connectivity_check():
             print("  → Yahoo 被限流 | 网络不通")
             sys.exit(1)
-
         tickers = get_tickers(market)
         if len(tickers) < 20:
             _fail(f"股票列表仅 {len(tickers)} 只")
             sys.exit(1)
 
-        return self._fetch_tickers(tickers, market, queue, connectivity_check)
+        return self._fetch_tickers(tickers, market, queue, connectivity_check, check_connectivity=False)
 
     @staticmethod
-    def _fetch_tickers(tickers, market, queue, connectivity_check) -> list:
-        if not connectivity_check():
+    def _fetch_tickers(
+        tickers, market, queue, connectivity_check, check_connectivity: bool = True
+    ) -> list:
+        if check_connectivity and connectivity_check is not None and not connectivity_check():
             print("  → Yahoo 被限流 | 网络不通")
             sys.exit(1)
-
         todo = queue.get_todo(tickers)
         return yahoo_fetch(todo, queue=queue, market=market, enrich=False)
 
