@@ -11,7 +11,7 @@
 
 cn 数据策略（稳定性优先）：
   - 5 年 k-data 查询对 baostock 过重（实测 9.4s/只，负载下 20s 超时→看起来卡死），弃用
-  - 改为 3 个轻量查询：短区间 k-data(取 PB) + profit_data(ROE/epsTTM) + growth_data(YOYEPS)
+   - 改为 3 个轻量查询：短区间 k-data(取 PB) + profit_data(ROE/epsTTM) + growth_data(YOYEPS)
   - 每个查询约 0.3-1s，看门狗 10s，全程时间预算上限保证运行必完成
 """
 
@@ -425,7 +425,7 @@ def _bs_enrich_one(bs, s) -> bool:
     bscode = _to_baostock_code(s["ticker"])
     price = s.get("price")
 
-    pb = _bs_pb(bs, bscode)
+    pb = s.get("pb") if s.get("pb") and s["pb"] > 0 else _bs_pb(bs, bscode)
     if pb is not None:
         s["pb"] = round(pb, 2)
         if price:
@@ -443,11 +443,8 @@ def _bs_enrich_one(bs, s) -> bool:
     yoy = _bs_growth(bs, bscode)
     if yoy is not None:
         s["earnings_growth"] = round(yoy * 100, 2)
-        got = True
-
-    div_yield = _bs_dividend(bs, bscode, price)
-    if div_yield is not None:
-        s["div_yield"] = div_yield
+        # baostock 的 YOYEPSBasic 是单季度同比，不是长期 CAGR。
+        s["_growth_is_yoy"] = True
         got = True
 
     s["loss_years_5"] = 0   # cn 无历史财报 → 无法验证亏损年数
@@ -463,11 +460,12 @@ def _bs_targets(market, stocks) -> list:
             continue
         pe = s.get("pe")
         pb = s.get("pb")
-        if pe is not None and pe <= 0:
+        asset_value = pb is not None and pb > 0
+        if not asset_value and (pe is None or pe <= 0):
             continue
-        if pe is not None and pe > settings.MAX_PE:
+        if not asset_value and pe > settings.MAX_PE:
             continue
-        if pb is not None and pb <= 0:
+        if pb is not None and pb <= 0 and not (pe is not None and pe > 0):
             continue
         targets.append(s)
     return targets
@@ -546,8 +544,17 @@ def fetch_financials_bs_phase2(market, stocks, passing_tickers: set) -> None:
     done = 0
     fails: dict[str, int] = {}
     t0 = time.monotonic()
+    budget_exhausted = False
     try:
         for i, s in enumerate(targets, 1):
+            if time.monotonic() - t0 >= settings.BS_TIME_BUDGET:
+                budget_exhausted = True
+                print(
+                    f"\n   ⏱ 深度补填达到 {settings.BS_TIME_BUDGET}s 预算，"
+                    f"剩余 {len(targets) - i + 1} 只保留待下次补填",
+                    flush=True,
+                )
+                break
             got = _bs_enrich_deep(bs, s)
             if got:
                 done += 1
@@ -561,4 +568,7 @@ def fetch_financials_bs_phase2(market, stocks, passing_tickers: set) -> None:
         except Exception:
             pass
 
-    print(f"   ✅ baostock 深度补填完成: {done}/{len(targets)}")
+    if budget_exhausted:
+        print(f"   ⚠️  baostock 深度补填完成: {done}/{len(targets)}（达到时间预算）")
+    else:
+        print(f"   ✅ baostock 深度补填完成: {done}/{len(targets)}")
